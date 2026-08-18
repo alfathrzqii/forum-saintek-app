@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -28,7 +27,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.imka.forumsaintek.ForumSaintekApp
@@ -60,20 +58,52 @@ fun AppNavGraph(
     val profileViewModel = remember { ProfileViewModel(app.authRepository, app.sessionManager) }
 
     val tokenState by app.sessionManager.accessTokenFlow.collectAsState(initial = null)
-    val startDestination = if (tokenState != null) Screen.Main.route else Screen.Login.route
+    val isLoggedIn = !tokenState.isNullOrBlank()
 
     NavHost(
         navController = navController,
-        startDestination = startDestination
+        startDestination = Screen.Main.route
     ) {
+        // Main App Screen with Bottom Navigation
+        composable(Screen.Main.route) {
+            MainContainerScreen(
+                isLoggedIn = isLoggedIn,
+                homeViewModel = homeViewModel,
+                subforumViewModel = subforumViewModel,
+                profileViewModel = profileViewModel,
+                onNavigateToThread = { threadId ->
+                    navController.navigate(Screen.ThreadDetail.createRoute(threadId))
+                },
+                onNavigateToSubforum = { slug ->
+                    navController.navigate(Screen.SubforumDetail.createRoute(slug))
+                },
+                onNavigateToCreateThread = { subforum ->
+                    if (isLoggedIn) {
+                        navController.navigate(Screen.CreateThread.createRoute(subforum))
+                    } else {
+                        navController.navigate(Screen.Login.route)
+                    }
+                },
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                },
+                onNavigateToLogin = {
+                    navController.navigate(Screen.Login.route)
+                },
+                onLoggedOut = {
+                    profileViewModel.fetchProfile()
+                }
+            )
+        }
+
         // Auth Destinations
         composable(Screen.Login.route) {
             LoginScreen(
                 viewModel = authViewModel,
                 onLoginSuccess = {
-                    navController.navigate(Screen.Main.route) {
-                        popUpTo(Screen.Login.route) { inclusive = true }
-                    }
+                    profileViewModel.fetchProfile()
+                    homeViewModel.refreshFeed()
+                    navController.popBackStack()
                 },
                 onNavigateToRegister = {
                     navController.navigate(Screen.Register.route)
@@ -89,32 +119,6 @@ fun AppNavGraph(
                 },
                 onNavigateToLogin = {
                     navController.popBackStack()
-                }
-            )
-        }
-
-        // Main App Screen with Bottom Navigation
-        composable(Screen.Main.route) {
-            MainContainerScreen(
-                homeViewModel = homeViewModel,
-                subforumViewModel = subforumViewModel,
-                profileViewModel = profileViewModel,
-                onNavigateToThread = { threadId ->
-                    navController.navigate(Screen.ThreadDetail.createRoute(threadId))
-                },
-                onNavigateToSubforum = { slug ->
-                    navController.navigate(Screen.SubforumDetail.createRoute(slug))
-                },
-                onNavigateToCreateThread = { subforum ->
-                    navController.navigate(Screen.CreateThread.createRoute(subforum))
-                },
-                onNavigateToSettings = {
-                    navController.navigate(Screen.Settings.route)
-                },
-                onLoggedOut = {
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(0) { inclusive = true }
-                    }
                 }
             )
         }
@@ -187,6 +191,7 @@ fun AppNavGraph(
 
 @Composable
 fun MainContainerScreen(
+    isLoggedIn: Boolean,
     homeViewModel: HomeViewModel,
     subforumViewModel: SubforumViewModel,
     profileViewModel: ProfileViewModel,
@@ -194,6 +199,7 @@ fun MainContainerScreen(
     onNavigateToSubforum: (String) -> Unit,
     onNavigateToCreateThread: (String?) -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToLogin: () -> Unit,
     onLoggedOut: () -> Unit
 ) {
     var currentTab by remember { mutableStateOf<BottomNavTab>(BottomNavTab.Home) }
@@ -259,6 +265,7 @@ fun MainContainerScreen(
                     ProfileScreen(
                         viewModel = profileViewModel,
                         onNavigateToSettings = onNavigateToSettings,
+                        onNavigateToLogin = onNavigateToLogin,
                         onLoggedOut = onLoggedOut
                     )
                 }
