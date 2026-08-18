@@ -1,5 +1,5 @@
 # Add project specific ProGuard rules here.
-# Keep Room annotations
+# Keep Room annotations & DB
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.paging.**
 
@@ -9,5 +9,8 @@
 }
 -keep class dev.imka.forumsaintek.data.model.** { *; }
 -keep class dev.imka.forumsaintek.data.local.entity.** { *; }
+-keep class dev.imka.forumsaintek.domain.model.** { *; }
+-keep class dev.imka.forumsaintek.util.** { *; }
+
 -keepattributes Signature
 -keepattributes *Annotation*
