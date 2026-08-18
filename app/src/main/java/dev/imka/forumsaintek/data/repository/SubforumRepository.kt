@@ -39,11 +39,11 @@ class SubforumRepository(
         return try {
             val response = apiService.getSubforumBySlug(slug)
             if (response.isSuccessful && response.body()?.data?.subforum != null) {
-                val subforumDto = response.body()!!.data!!.subforum
+                val subforumDto = response.body()!!.data!!.subforum!!
                 val subforum = Subforum(
-                    id = subforumDto.id,
-                    name = subforumDto.name,
-                    slug = subforumDto.slug,
+                    id = subforumDto.id ?: subforumDto.slug ?: slug,
+                    name = subforumDto.name ?: subforumDto.slug ?: slug,
+                    slug = subforumDto.slug ?: slug,
                     description = subforumDto.description ?: "",
                     threadCount = subforumDto.threads?.size ?: 0
                 )
@@ -59,9 +59,9 @@ class SubforumRepository(
 
     private fun dtoToDomain(dto: SubforumDto): Subforum {
         return Subforum(
-            id = dto.id,
-            name = dto.name,
-            slug = dto.slug,
+            id = dto.id ?: dto.slug ?: "",
+            name = dto.name ?: dto.slug ?: "",
+            slug = dto.slug ?: "",
             description = dto.description ?: "",
             threadCount = dto.count?.threads ?: 0
         )

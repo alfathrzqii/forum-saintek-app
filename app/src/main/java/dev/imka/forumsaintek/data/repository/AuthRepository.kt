@@ -28,11 +28,11 @@ class AuthRepository(
                 // Fetch user profile
                 val userProfileResponse = apiService.getCurrentUser()
                 if (userProfileResponse.isSuccessful && userProfileResponse.body()?.data?.user != null) {
-                    val userDto = userProfileResponse.body()!!.data!!.user
+                    val userDto = userProfileResponse.body()!!.data!!.user!!
                     val user = User(
-                        id = userDto.id,
-                        username = userDto.username,
-                        fullName = userDto.fullName ?: userDto.username,
+                        id = userDto.id ?: "",
+                        username = userDto.username ?: username,
+                        fullName = userDto.fullName ?: userDto.username ?: username,
                         email = userDto.email ?: "",
                         prodi = userDto.prodi ?: "",
                         role = userDto.role ?: "USER",
@@ -109,11 +109,11 @@ class AuthRepository(
         return try {
             val response = apiService.getCurrentUser()
             if (response.isSuccessful && response.body()?.data?.user != null) {
-                val userDto = response.body()!!.data!!.user
+                val userDto = response.body()!!.data!!.user!!
                 val user = User(
-                    id = userDto.id,
-                    username = userDto.username,
-                    fullName = userDto.fullName ?: userDto.username,
+                    id = userDto.id ?: "",
+                    username = userDto.username ?: "",
+                    fullName = userDto.fullName ?: userDto.username ?: "",
                     email = userDto.email ?: "",
                     prodi = userDto.prodi ?: "",
                     role = userDto.role ?: "USER",

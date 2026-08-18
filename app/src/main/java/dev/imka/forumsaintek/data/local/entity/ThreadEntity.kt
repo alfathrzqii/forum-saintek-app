@@ -28,9 +28,9 @@ data class ThreadEntity(
     val cachedAt: Long = System.currentTimeMillis()
 ) {
     fun toDomain(): Thread {
-        val author = if (authorId != null && authorUsername != null) {
+        val author = if (authorUsername != null) {
             User(
-                id = authorId,
+                id = authorId ?: "",
                 username = authorUsername,
                 fullName = authorFullName ?: authorUsername,
                 email = "",
@@ -40,10 +40,10 @@ data class ThreadEntity(
             )
         } else null
 
-        val subforum = if (subforumId != null && subforumSlug != null) {
+        val subforum = if (subforumSlug != null) {
             Subforum(
-                id = subforumId,
-                name = subforumName ?: "",
+                id = subforumId ?: subforumSlug,
+                name = subforumName ?: subforumSlug,
                 slug = subforumSlug,
                 description = "",
                 threadCount = 0

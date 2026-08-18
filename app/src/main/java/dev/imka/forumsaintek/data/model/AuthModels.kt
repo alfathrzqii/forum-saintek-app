@@ -29,8 +29,8 @@ data class RegisterResultDto(
 )
 
 data class UserDto(
-    @SerializedName("id") val id: String,
-    @SerializedName("username") val username: String,
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("username") val username: String? = null,
     @SerializedName("fullName") val fullName: String? = null,
     @SerializedName("email") val email: String? = null,
     @SerializedName("prodi") val prodi: String? = null,
@@ -39,5 +39,5 @@ data class UserDto(
 )
 
 data class UserProfileData(
-    @SerializedName("user") val user: UserDto
+    @SerializedName("user") val user: UserDto? = null
 )

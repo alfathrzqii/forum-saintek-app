@@ -1,8 +1,8 @@
 package dev.imka.forumsaintek.domain.model
 
 data class Comment(
-    val id: String,
-    val content: String,
+    val id: String = "",
+    val content: String = "",
     val author: User? = null,
     val threadId: String? = null,
     val parentId: String? = null,

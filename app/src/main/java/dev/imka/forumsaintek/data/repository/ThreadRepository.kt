@@ -14,6 +14,7 @@ import dev.imka.forumsaintek.domain.model.VoteType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
+import java.util.UUID
 
 class ThreadRepository(
     private val apiService: ForumApiService,
@@ -73,7 +74,7 @@ class ThreadRepository(
         return try {
             val response = apiService.getThreadById(threadId)
             if (response.isSuccessful && response.body()?.data?.thread != null) {
-                val threadDto = response.body()!!.data!!.thread
+                val threadDto = response.body()!!.data!!.thread!!
                 val domainThread = dtoToDomain(threadDto)
                 val domainComments = (threadDto.comments ?: emptyList()).map { commentDtoToDomain(it) }
 
@@ -109,7 +110,7 @@ class ThreadRepository(
             )
 
             if (response.isSuccessful && response.body()?.data != null) {
-                val newId = response.body()!!.data!!.id
+                val newId = response.body()!!.data!!.id ?: UUID.randomUUID().toString()
                 Result.success(newId)
             } else {
                 val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to create thread"
@@ -138,9 +139,9 @@ class ThreadRepository(
     private fun dtoToDomain(dto: ThreadDto): Thread {
         val author = dto.author?.let {
             User(
-                id = it.id,
-                username = it.username,
-                fullName = it.fullName ?: it.username,
+                id = it.id ?: dto.authorId ?: "",
+                username = it.username ?: "Anonymous",
+                fullName = it.fullName ?: it.username ?: "Anonymous",
                 email = it.email ?: "",
                 prodi = it.prodi ?: "",
                 role = it.role ?: "USER",
@@ -150,24 +151,26 @@ class ThreadRepository(
 
         val subforum = dto.subforum?.let {
             Subforum(
-                id = it.id,
-                name = it.name,
-                slug = it.slug,
+                id = it.id ?: it.slug ?: "",
+                name = it.name ?: it.slug ?: "",
+                slug = it.slug ?: "",
                 description = it.description ?: "",
                 threadCount = it.count?.threads ?: 0
             )
         }
 
+        val votes = dto.count?.votes ?: dto.voteCount ?: 0
+
         return Thread(
-            id = dto.id,
-            title = dto.title,
-            content = dto.content,
+            id = dto.id ?: UUID.randomUUID().toString(),
+            title = dto.title ?: "",
+            content = dto.content ?: "",
             imageUrl = dto.imageUrl,
-            isAnonymous = dto.isAnonymous,
-            createdAt = dto.createdAt,
+            isAnonymous = dto.isAnonymous ?: false,
+            createdAt = dto.createdAt ?: "",
             author = author,
             subforum = subforum,
-            voteCount = dto.voteCount,
+            voteCount = votes,
             userVote = VoteType.fromString(dto.userVote),
             commentCount = dto.count?.comments ?: (dto.comments?.size ?: 0)
         )
@@ -176,9 +179,9 @@ class ThreadRepository(
     private fun commentDtoToDomain(dto: CommentDto): Comment {
         val author = dto.author?.let {
             User(
-                id = it.id,
-                username = it.username,
-                fullName = it.fullName ?: it.username,
+                id = it.id ?: "",
+                username = it.username ?: "Anonymous",
+                fullName = it.fullName ?: it.username ?: "Anonymous",
                 email = it.email ?: "",
                 prodi = it.prodi ?: "",
                 role = it.role ?: "USER",
@@ -189,13 +192,13 @@ class ThreadRepository(
         val replies = (dto.replies ?: emptyList()).map { commentDtoToDomain(it) }
 
         return Comment(
-            id = dto.id,
-            content = dto.content,
+            id = dto.id ?: UUID.randomUUID().toString(),
+            content = dto.content ?: "",
             author = author,
             threadId = dto.threadId,
             parentId = dto.parentId,
             replies = replies,
-            voteCount = dto.voteCount,
+            voteCount = dto.voteCount ?: 0,
             userVote = VoteType.fromString(dto.userVote),
             createdAt = dto.createdAt
         )
