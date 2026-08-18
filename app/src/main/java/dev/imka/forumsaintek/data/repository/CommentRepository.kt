@@ -7,6 +7,7 @@ import dev.imka.forumsaintek.domain.model.Comment
 import dev.imka.forumsaintek.domain.model.User
 import dev.imka.forumsaintek.domain.model.VoteType
 import org.json.JSONObject
+import java.util.UUID
 
 class CommentRepository(
     private val apiService: ForumApiService
@@ -51,9 +52,9 @@ class CommentRepository(
     private fun commentDtoToDomain(dto: CommentDto): Comment {
         val author = dto.author?.let {
             User(
-                id = it.id,
-                username = it.username,
-                fullName = it.fullName ?: it.username,
+                id = it.id ?: "",
+                username = it.username ?: "Anonymous",
+                fullName = it.fullName ?: it.username ?: "Anonymous",
                 email = it.email ?: "",
                 prodi = it.prodi ?: "",
                 role = it.role ?: "USER",
@@ -61,14 +62,16 @@ class CommentRepository(
             )
         }
 
+        val replies = (dto.replies ?: emptyList()).map { commentDtoToDomain(it) }
+
         return Comment(
-            id = dto.id,
-            content = dto.content,
+            id = dto.id ?: UUID.randomUUID().toString(),
+            content = dto.content ?: "",
             author = author,
             threadId = dto.threadId,
             parentId = dto.parentId,
-            replies = emptyList(),
-            voteCount = dto.voteCount,
+            replies = replies,
+            voteCount = dto.voteCount ?: 0,
             userVote = VoteType.fromString(dto.userVote),
             createdAt = dto.createdAt
         )
