@@ -73,8 +73,8 @@ class ThreadRepository(
     suspend fun getThreadDetail(threadId: String): Result<Pair<Thread, List<Comment>>> {
         return try {
             val response = apiService.getThreadById(threadId)
-            if (response.isSuccessful && response.body()?.data?.thread != null) {
-                val threadDto = response.body()!!.data!!.thread!!
+            if (response.isSuccessful && response.body()?.data != null) {
+                val threadDto = response.body()!!.data!!
                 val domainThread = dtoToDomain(threadDto)
                 val domainComments = (threadDto.comments ?: emptyList()).map { commentDtoToDomain(it) }
 
@@ -83,7 +83,7 @@ class ThreadRepository(
 
                 Result.success(Pair(domainThread, domainComments))
             } else {
-                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Thread not found"
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Thread tidak ditemukan"
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {

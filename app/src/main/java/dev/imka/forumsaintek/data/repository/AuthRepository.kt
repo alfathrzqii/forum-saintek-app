@@ -16,9 +16,9 @@ class AuthRepository(
     val currentUserFlow: Flow<User?> = sessionManager.currentUserFlow
     val accessTokenFlow: Flow<String?> = sessionManager.accessTokenFlow
 
-    suspend fun login(username: String, password: String): Result<User> {
+    suspend fun login(identifier: String, password: String): Result<User> {
         return try {
-            val response = apiService.login(LoginRequest(username = username, password = password))
+            val response = apiService.login(LoginRequest(identifier = identifier, password = password))
             if (response.isSuccessful && response.body()?.data != null) {
                 val tokens = response.body()!!.data!!
                 val accessToken = tokens.accessToken ?: return Result.failure(Exception("Access token is missing"))
@@ -27,12 +27,12 @@ class AuthRepository(
 
                 // Fetch user profile
                 val userProfileResponse = apiService.getCurrentUser()
-                if (userProfileResponse.isSuccessful && userProfileResponse.body()?.data?.user != null) {
-                    val userDto = userProfileResponse.body()!!.data!!.user!!
+                if (userProfileResponse.isSuccessful && userProfileResponse.body()?.data != null) {
+                    val userDto = userProfileResponse.body()!!.data!!
                     val user = User(
                         id = userDto.id ?: "",
-                        username = userDto.username ?: username,
-                        fullName = userDto.fullName ?: userDto.username ?: username,
+                        username = userDto.username ?: identifier,
+                        fullName = userDto.fullName ?: userDto.username ?: identifier,
                         email = userDto.email ?: "",
                         prodi = userDto.prodi ?: "",
                         role = userDto.role ?: "USER",
@@ -41,11 +41,11 @@ class AuthRepository(
                     sessionManager.saveUser(user)
                     Result.success(user)
                 } else {
-                    // Fallback basic user from login username
+                    // Fallback basic user from login identifier
                     val fallbackUser = User(
                         id = "",
-                        username = username,
-                        fullName = username,
+                        username = identifier,
+                        fullName = identifier,
                         email = "",
                         prodi = "",
                         role = "USER",
@@ -108,8 +108,8 @@ class AuthRepository(
     suspend fun fetchCurrentUser(): Result<User> {
         return try {
             val response = apiService.getCurrentUser()
-            if (response.isSuccessful && response.body()?.data?.user != null) {
-                val userDto = response.body()!!.data!!.user!!
+            if (response.isSuccessful && response.body()?.data != null) {
+                val userDto = response.body()!!.data!!
                 val user = User(
                     id = userDto.id ?: "",
                     username = userDto.username ?: "",

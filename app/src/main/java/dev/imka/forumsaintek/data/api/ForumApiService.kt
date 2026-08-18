@@ -9,12 +9,9 @@ import dev.imka.forumsaintek.data.model.CreateThreadResultDto
 import dev.imka.forumsaintek.data.model.LoginRequest
 import dev.imka.forumsaintek.data.model.RefreshTokenRequest
 import dev.imka.forumsaintek.data.model.RegisterRequest
-import dev.imka.forumsaintek.data.model.RegisterResultDto
-import dev.imka.forumsaintek.data.model.SubforumDetailData
 import dev.imka.forumsaintek.data.model.SubforumDto
-import dev.imka.forumsaintek.data.model.ThreadDetailData
 import dev.imka.forumsaintek.data.model.ThreadDto
-import dev.imka.forumsaintek.data.model.UserProfileData
+import dev.imka.forumsaintek.data.model.UserDto
 import dev.imka.forumsaintek.data.model.VoteRequest
 import retrofit2.Response
 import retrofit2.http.Body
@@ -48,10 +45,10 @@ interface ForumApiService {
     @POST("users")
     suspend fun register(
         @Body request: RegisterRequest
-    ): Response<ApiResponse<RegisterResultDto>>
+    ): Response<ApiResponse<UserDto>>
 
     @GET("users/me")
-    suspend fun getCurrentUser(): Response<ApiResponse<UserProfileData>>
+    suspend fun getCurrentUser(): Response<ApiResponse<UserDto>>
 
     // --- Subforums ---
     @GET("subforums")
@@ -60,7 +57,7 @@ interface ForumApiService {
     @GET("subforums/{slug}")
     suspend fun getSubforumBySlug(
         @Path("slug") slug: String
-    ): Response<ApiResponse<SubforumDetailData>>
+    ): Response<ApiResponse<SubforumDto>>
 
     // --- Threads ---
     @GET("threads")
@@ -73,7 +70,7 @@ interface ForumApiService {
     @GET("threads/{id}")
     suspend fun getThreadById(
         @Path("id") threadId: String
-    ): Response<ApiResponse<ThreadDetailData>>
+    ): Response<ApiResponse<ThreadDto>>
 
     @POST("threads")
     suspend fun createThread(

@@ -3,7 +3,7 @@ package dev.imka.forumsaintek.data.model
 import com.google.gson.annotations.SerializedName
 
 data class LoginRequest(
-    @SerializedName("username") val username: String,
+    @SerializedName("identifier") val identifier: String,
     @SerializedName("password") val password: String
 )
 
@@ -36,8 +36,4 @@ data class UserDto(
     @SerializedName("prodi") val prodi: String? = null,
     @SerializedName("role") val role: String? = "USER",
     @SerializedName("createdAt") val createdAt: String? = null
-)
-
-data class UserProfileData(
-    @SerializedName("user") val user: UserDto? = null
 )

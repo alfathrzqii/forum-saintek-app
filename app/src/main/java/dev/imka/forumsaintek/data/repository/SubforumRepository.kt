@@ -38,18 +38,18 @@ class SubforumRepository(
     suspend fun getSubforumBySlug(slug: String): Result<Subforum> {
         return try {
             val response = apiService.getSubforumBySlug(slug)
-            if (response.isSuccessful && response.body()?.data?.subforum != null) {
-                val subforumDto = response.body()!!.data!!.subforum!!
+            if (response.isSuccessful && response.body()?.data != null) {
+                val subforumDto = response.body()!!.data!!
                 val subforum = Subforum(
                     id = subforumDto.id ?: subforumDto.slug ?: slug,
                     name = subforumDto.name ?: subforumDto.slug ?: slug,
                     slug = subforumDto.slug ?: slug,
                     description = subforumDto.description ?: "",
-                    threadCount = subforumDto.threads?.size ?: 0
+                    threadCount = subforumDto.count?.threads ?: 0
                 )
                 Result.success(subforum)
             } else {
-                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Subforum not found"
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Subforum tidak ditemukan"
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
