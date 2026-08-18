@@ -2,6 +2,7 @@ package dev.imka.forumsaintek.ui.screens.thread
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.imka.forumsaintek.data.local.datastore.UserSessionManager
 import dev.imka.forumsaintek.data.repository.CommentRepository
 import dev.imka.forumsaintek.data.repository.SubforumRepository
 import dev.imka.forumsaintek.data.repository.ThreadRepository
@@ -9,6 +10,7 @@ import dev.imka.forumsaintek.data.repository.VoteRepository
 import dev.imka.forumsaintek.domain.model.Comment
 import dev.imka.forumsaintek.domain.model.Subforum
 import dev.imka.forumsaintek.domain.model.Thread
+import dev.imka.forumsaintek.domain.model.User
 import dev.imka.forumsaintek.domain.model.VoteType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +24,7 @@ data class ThreadDetailUiState(
     val comments: List<Comment> = emptyList(),
     val isLoading: Boolean = false,
     val isPostingComment: Boolean = false,
+    val isDeleting: Boolean = false,
     val errorMessage: String? = null,
     val replyingToComment: Comment? = null
 )
@@ -38,8 +41,15 @@ class ThreadViewModel(
     private val threadRepository: ThreadRepository,
     private val commentRepository: CommentRepository,
     private val subforumRepository: SubforumRepository,
-    private val voteRepository: VoteRepository
+    private val voteRepository: VoteRepository,
+    private val sessionManager: UserSessionManager
 ) : ViewModel() {
+
+    val currentUser: StateFlow<User?> = sessionManager.currentUserFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
 
     private val _detailUiState = MutableStateFlow(ThreadDetailUiState(isLoading = true))
     val detailUiState: StateFlow<ThreadDetailUiState> = _detailUiState.asStateFlow()
@@ -99,6 +109,22 @@ class ThreadViewModel(
         }
     }
 
+    fun deleteComment(commentId: String, threadId: String) {
+        viewModelScope.launch {
+            val result = commentRepository.deleteComment(commentId)
+            result.fold(
+                onSuccess = {
+                    loadThreadDetail(threadId)
+                },
+                onFailure = { error ->
+                    _detailUiState.value = _detailUiState.value.copy(
+                        errorMessage = error.message ?: "Gagal menghapus komentar"
+                    )
+                }
+            )
+        }
+    }
+
     fun setReplyingTo(comment: Comment?) {
         _detailUiState.value = _detailUiState.value.copy(replyingToComment = comment)
     }
@@ -119,10 +145,20 @@ class ThreadViewModel(
 
     fun deleteThread(threadId: String, onSuccess: () -> Unit) {
         viewModelScope.launch {
+            _detailUiState.value = _detailUiState.value.copy(isDeleting = true)
             val result = threadRepository.deleteThread(threadId)
-            result.onSuccess {
-                onSuccess()
-            }
+            result.fold(
+                onSuccess = {
+                    _detailUiState.value = _detailUiState.value.copy(isDeleting = false)
+                    onSuccess()
+                },
+                onFailure = { error ->
+                    _detailUiState.value = _detailUiState.value.copy(
+                        isDeleting = false,
+                        errorMessage = error.message ?: "Gagal menghapus thread"
+                    )
+                }
+            )
         }
     }
 

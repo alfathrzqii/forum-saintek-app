@@ -54,7 +54,7 @@ fun AppNavGraph(
     val authViewModel = remember { AuthViewModel(app.authRepository) }
     val homeViewModel = remember { HomeViewModel(app.threadRepository, app.subforumRepository, app.voteRepository) }
     val subforumViewModel = remember { SubforumViewModel(app.subforumRepository, app.threadRepository, app.voteRepository) }
-    val threadViewModel = remember { ThreadViewModel(app.threadRepository, app.commentRepository, app.subforumRepository, app.voteRepository) }
+    val threadViewModel = remember { ThreadViewModel(app.threadRepository, app.commentRepository, app.subforumRepository, app.voteRepository, app.sessionManager) }
     val profileViewModel = remember { ProfileViewModel(app.authRepository, app.sessionManager) }
 
     val tokenState by app.sessionManager.accessTokenFlow.collectAsState(initial = null)

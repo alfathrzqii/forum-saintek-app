@@ -17,35 +17,78 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Reply
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.imka.forumsaintek.domain.model.Comment
-import dev.imka.forumsaintek.domain.model.VoteType
+import dev.imka.forumsaintek.domain.model.User
 import dev.imka.forumsaintek.ui.components.VoteButtons
-import dev.imka.forumsaintek.ui.components.formatTimeAgo
+import dev.imka.forumsaintek.util.TimeUtils
 
 @Composable
 fun CommentTreeItem(
     comment: Comment,
+    currentUser: User?,
     depth: Int = 0,
     onReplyClick: (Comment) -> Unit,
+    onDeleteClick: (Comment) -> Unit,
     onUpvote: (String) -> Unit,
     onDownvote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val indentPadding = (depth.coerceAtMost(4) * 16).dp
+    val indentPadding = (depth.coerceAtMost(4) * 14).dp
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    val canDelete = currentUser != null && (
+            currentUser.id == comment.author?.id ||
+                    currentUser.role == "ADMIN" ||
+                    currentUser.role == "MODERATOR"
+            )
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Hapus Komentar") },
+            text = { Text("Apakah Anda yakin ingin menghapus komentar ini?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteClick(comment)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Hapus")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
 
     Row(
         modifier = modifier
@@ -61,7 +104,7 @@ fun CommentTreeItem(
                     .fillMaxHeight()
                     .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
         }
 
         Column(modifier = Modifier.weight(1f)) {
@@ -76,7 +119,7 @@ fun CommentTreeItem(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    // Author & Time
+                    // Author & Time & Delete Icon
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -112,11 +155,28 @@ fun CommentTreeItem(
                             )
                         }
 
-                        Text(
-                            text = formatTimeAgo(comment.createdAt),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = TimeUtils.toRelativeTime(comment.createdAt),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            if (canDelete) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                IconButton(
+                                    onClick = { showDeleteDialog = true },
+                                    modifier = Modifier.size(22.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = "Hapus Komentar",
+                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -175,12 +235,14 @@ fun CommentTreeItem(
 
             // Recursive Nested Replies
             if (comment.replies.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 comment.replies.forEach { reply ->
                     CommentTreeItem(
                         comment = reply,
+                        currentUser = currentUser,
                         depth = depth + 1,
                         onReplyClick = onReplyClick,
+                        onDeleteClick = onDeleteClick,
                         onUpvote = onUpvote,
                         onDownvote = onDownvote,
                         modifier = Modifier.padding(top = 6.dp)

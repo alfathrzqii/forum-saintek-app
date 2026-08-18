@@ -1,6 +1,5 @@
 package dev.imka.forumsaintek.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import dev.imka.forumsaintek.domain.model.Thread
-import dev.imka.forumsaintek.domain.model.VoteType
 import dev.imka.forumsaintek.ui.theme.AnonymousPurple
+import dev.imka.forumsaintek.util.TimeUtils
 
 @Composable
 fun ThreadCard(
@@ -94,7 +93,7 @@ fun ThreadCard(
                                 color = AnonymousPurple
                             )
                             Text(
-                                text = formatTimeAgo(thread.createdAt),
+                                text = TimeUtils.toRelativeTime(thread.createdAt),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -129,7 +128,7 @@ fun ThreadCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "$prodi • ${formatTimeAgo(thread.createdAt)}",
+                                text = "$prodi • ${TimeUtils.toRelativeTime(thread.createdAt)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -239,16 +238,5 @@ fun ThreadCard(
                 }
             }
         }
-    }
-}
-
-fun formatTimeAgo(isoString: String?): String {
-    if (isoString.isNullOrBlank()) return ""
-    // Basic friendly relative date helper or fallback string
-    return try {
-        val clean = isoString.take(10)
-        clean
-    } catch (e: Exception) {
-        ""
     }
 }

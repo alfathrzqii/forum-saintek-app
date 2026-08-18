@@ -1,5 +1,6 @@
 package dev.imka.forumsaintek.ui.screens.thread
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,10 +22,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +45,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,18 +58,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import dev.imka.forumsaintek.domain.model.VoteType
 import dev.imka.forumsaintek.ui.components.EmptyStateView
 import dev.imka.forumsaintek.ui.components.ErrorView
-import dev.imka.forumsaintek.ui.components.ExpressiveTopBar
 import dev.imka.forumsaintek.ui.components.LoadingView
 import dev.imka.forumsaintek.ui.components.VoteButtons
-import dev.imka.forumsaintek.ui.components.formatTimeAgo
 import dev.imka.forumsaintek.ui.theme.AnonymousPurple
+import dev.imka.forumsaintek.util.TimeUtils
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThreadDetailScreen(
     threadId: String,
@@ -66,9 +80,19 @@ fun ThreadDetailScreen(
     onBackClick: () -> Unit,
     onSubforumClick: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.detailUiState.collectAsState()
+    val currentUser by viewModel.currentUser.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var commentInput by remember { mutableStateOf("") }
+    var showDeleteThreadDialog by remember { mutableStateOf(false) }
+    var showImageModal by remember { mutableStateOf(false) }
+
+    val canDeleteThread = currentUser != null && uiState.thread != null && (
+            currentUser!!.id == uiState.thread!!.author?.id ||
+                    currentUser!!.role == "ADMIN" ||
+                    currentUser!!.role == "MODERATOR"
+            )
 
     LaunchedEffect(threadId) {
         viewModel.loadThreadDetail(threadId)
@@ -81,11 +105,119 @@ fun ThreadDetailScreen(
         }
     }
 
+    // Delete Thread Dialog Confirmation
+    if (showDeleteThreadDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteThreadDialog = false },
+            title = { Text("Hapus Thread") },
+            text = { Text("Apakah Anda yakin ingin menghapus thread ini? Seluruh komentar di dalamnya juga akan terhapus.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteThreadDialog = false
+                        viewModel.deleteThread(threadId) {
+                            onBackClick()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Hapus")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteThreadDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
+    // Fullscreen Image Dialog
+    if (showImageModal && !uiState.thread?.imageUrl.isNullOrBlank()) {
+        Dialog(
+            onDismissRequest = { showImageModal = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.9f))
+            ) {
+                AsyncImage(
+                    model = uiState.thread!!.imageUrl,
+                    contentDescription = "Full image",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                IconButton(
+                    onClick = { showImageModal = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close",
+                        tint = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
-            ExpressiveTopBar(
-                title = uiState.thread?.subforum?.let { "s/${it.slug}" } ?: "Detail Thread",
-                onBackClick = onBackClick
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        text = uiState.thread?.subforum?.let { "s/${it.slug}" } ?: "Detail Thread",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
+                    }
+                },
+                actions = {
+                    // Share Button
+                    uiState.thread?.let { thread ->
+                        IconButton(onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, thread.title)
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "${thread.title}\n\n${thread.content}\n\nDibagikan dari Forum SAINTEK App"
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Bagikan Thread"))
+                        }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Bagikan",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    // Delete Button
+                    if (canDeleteThread) {
+                        IconButton(onClick = { showDeleteThreadDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = "Hapus Thread",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -247,14 +379,15 @@ fun ThreadDetailScreen(
                                                 color = AnonymousPurple
                                             )
                                             Text(
-                                                text = formatTimeAgo(thread.createdAt),
+                                                text = TimeUtils.toFormattedDate(thread.createdAt),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     } else {
-                                        val authorName = thread.author?.fullName ?: thread.author?.username ?: "Mahasiswa"
-                                        val prodi = thread.author?.prodi ?: "SAINTEK"
+                                        val authorName = thread.author?.fullName?.takeIf { it.isNotBlank() }
+                                            ?: thread.author?.username ?: "Mahasiswa"
+                                        val prodi = thread.author?.prodi?.takeIf { it.isNotBlank() } ?: "SAINTEK"
 
                                         Surface(
                                             shape = CircleShape,
@@ -279,7 +412,7 @@ fun ThreadDetailScreen(
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
-                                                text = "$prodi • ${formatTimeAgo(thread.createdAt)}",
+                                                text = "$prodi • ${TimeUtils.toFormattedDate(thread.createdAt)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -329,11 +462,12 @@ fun ThreadDetailScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
                                 AsyncImage(
                                     model = thread.imageUrl,
-                                    contentDescription = "Thread Image",
+                                    contentDescription = "Thread Image (Tap untuk melihat penuh)",
                                     contentScale = ContentScale.FillWidth,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
+                                        .clickable { showImageModal = true }
                                 )
                             }
 
@@ -379,8 +513,10 @@ fun ThreadDetailScreen(
                         ) { comment ->
                             CommentTreeItem(
                                 comment = comment,
+                                currentUser = currentUser,
                                 depth = 0,
                                 onReplyClick = { target -> viewModel.setReplyingTo(target) },
+                                onDeleteClick = { target -> viewModel.deleteComment(target.id, threadId) },
                                 onUpvote = { id -> viewModel.voteComment(id, VoteType.UPVOTE, threadId) },
                                 onDownvote = { id -> viewModel.voteComment(id, VoteType.DOWNVOTE, threadId) },
                                 modifier = Modifier.padding(bottom = 12.dp)
