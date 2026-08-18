@@ -1,0 +1,213 @@
+package dev.imka.forumsaintek.data.repository
+
+import dev.imka.forumsaintek.data.api.ForumApiService
+import dev.imka.forumsaintek.data.local.dao.ThreadDao
+import dev.imka.forumsaintek.data.local.entity.ThreadEntity
+import dev.imka.forumsaintek.data.model.CommentDto
+import dev.imka.forumsaintek.data.model.CreateThreadRequest
+import dev.imka.forumsaintek.data.model.ThreadDto
+import dev.imka.forumsaintek.domain.model.Comment
+import dev.imka.forumsaintek.domain.model.Subforum
+import dev.imka.forumsaintek.domain.model.Thread
+import dev.imka.forumsaintek.domain.model.User
+import dev.imka.forumsaintek.domain.model.VoteType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONObject
+
+class ThreadRepository(
+    private val apiService: ForumApiService,
+    private val threadDao: ThreadDao
+) {
+    fun getCachedThreadsFlow(): Flow<List<Thread>> {
+        return threadDao.getAllThreadsFlow().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getCachedAnonymousThreadsFlow(): Flow<List<Thread>> {
+        return threadDao.getAnonymousThreadsFlow().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getCachedSubforumThreadsFlow(subforumSlug: String): Flow<List<Thread>> {
+        return threadDao.getThreadsBySubforumFlow(subforumSlug).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    suspend fun refreshThreads(
+        subforumSlug: String? = null,
+        sort: String? = null,
+        search: String? = null
+    ): Result<List<Thread>> {
+        return try {
+            val response = apiService.getThreads(
+                subforumSlug = subforumSlug,
+                sort = sort,
+                search = search
+            )
+
+            if (response.isSuccessful && response.body()?.data != null) {
+                val dtos = response.body()!!.data!!
+                val threads = dtos.map { dtoToDomain(it) }
+
+                // Cache in Room if this is general list
+                if (search.isNullOrBlank()) {
+                    val entities = threads.map { ThreadEntity.fromDomain(it) }
+                    threadDao.insertThreads(entities)
+                }
+
+                Result.success(threads)
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to fetch threads"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getThreadDetail(threadId: String): Result<Pair<Thread, List<Comment>>> {
+        return try {
+            val response = apiService.getThreadById(threadId)
+            if (response.isSuccessful && response.body()?.data?.thread != null) {
+                val threadDto = response.body()!!.data!!.thread
+                val domainThread = dtoToDomain(threadDto)
+                val domainComments = (threadDto.comments ?: emptyList()).map { commentDtoToDomain(it) }
+
+                // Update single thread in room
+                threadDao.insertThread(ThreadEntity.fromDomain(domainThread))
+
+                Result.success(Pair(domainThread, domainComments))
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Thread not found"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun createThread(
+        title: String,
+        content: String,
+        subforumSlug: String,
+        isAnonymous: Boolean = false,
+        imageUrl: String? = null
+    ): Result<String> {
+        return try {
+            val response = apiService.createThread(
+                CreateThreadRequest(
+                    title = title,
+                    content = content,
+                    subforumSlug = subforumSlug,
+                    isAnonymous = isAnonymous,
+                    imageUrl = imageUrl
+                )
+            )
+
+            if (response.isSuccessful && response.body()?.data != null) {
+                val newId = response.body()!!.data!!.id
+                Result.success(newId)
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to create thread"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteThread(threadId: String): Result<Unit> {
+        return try {
+            val response = apiService.deleteThread(threadId)
+            if (response.isSuccessful) {
+                threadDao.deleteThreadById(threadId)
+                Result.success(Unit)
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to delete thread"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun dtoToDomain(dto: ThreadDto): Thread {
+        val author = dto.author?.let {
+            User(
+                id = it.id,
+                username = it.username,
+                fullName = it.fullName ?: it.username,
+                email = it.email ?: "",
+                prodi = it.prodi ?: "",
+                role = it.role ?: "USER",
+                createdAt = it.createdAt ?: ""
+            )
+        }
+
+        val subforum = dto.subforum?.let {
+            Subforum(
+                id = it.id,
+                name = it.name,
+                slug = it.slug,
+                description = it.description ?: "",
+                threadCount = it.count?.threads ?: 0
+            )
+        }
+
+        return Thread(
+            id = dto.id,
+            title = dto.title,
+            content = dto.content,
+            imageUrl = dto.imageUrl,
+            isAnonymous = dto.isAnonymous,
+            createdAt = dto.createdAt,
+            author = author,
+            subforum = subforum,
+            voteCount = dto.voteCount,
+            userVote = VoteType.fromString(dto.userVote),
+            commentCount = dto.count?.comments ?: (dto.comments?.size ?: 0)
+        )
+    }
+
+    private fun commentDtoToDomain(dto: CommentDto): Comment {
+        val author = dto.author?.let {
+            User(
+                id = it.id,
+                username = it.username,
+                fullName = it.fullName ?: it.username,
+                email = it.email ?: "",
+                prodi = it.prodi ?: "",
+                role = it.role ?: "USER",
+                createdAt = it.createdAt ?: ""
+            )
+        }
+
+        val replies = (dto.replies ?: emptyList()).map { commentDtoToDomain(it) }
+
+        return Comment(
+            id = dto.id,
+            content = dto.content,
+            author = author,
+            threadId = dto.threadId,
+            parentId = dto.parentId,
+            replies = replies,
+            voteCount = dto.voteCount,
+            userVote = VoteType.fromString(dto.userVote),
+            createdAt = dto.createdAt
+        )
+    }
+
+    private fun parseErrorMessage(errorBody: String?): String? {
+        if (errorBody.isNullOrBlank()) return null
+        return try {
+            val json = JSONObject(errorBody)
+            json.optString("message").takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
