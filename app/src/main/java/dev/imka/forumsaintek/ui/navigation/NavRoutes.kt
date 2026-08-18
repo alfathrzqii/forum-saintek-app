@@ -1,5 +1,16 @@
 package dev.imka.forumsaintek.ui.navigation
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.ui.graphics.vector.ImageVector
+
 sealed class Screen(val route: String) {
     object Login : Screen("login")
     object Register : Screen("register")
@@ -19,34 +30,34 @@ sealed class Screen(val route: String) {
 sealed class BottomNavTab(
     val route: String,
     val title: String,
-    val selectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    val unselectedIcon: androidx.compose.ui.graphics.vector.ImageVector
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 ) {
     object Home : BottomNavTab(
         route = "tab_home",
         title = "Feed",
-        selectedIcon = androidx.compose.material.icons.Icons.Filled.Home,
-        unselectedIcon = androidx.compose.material.icons.Icons.Outlined.Home
+        selectedIcon = Icons.Filled.Home,
+        unselectedIcon = Icons.Outlined.Home
     )
 
     object Subforums : BottomNavTab(
         route = "tab_subforums",
         title = "Subforum",
-        selectedIcon = androidx.compose.material.icons.Icons.Filled.Category,
-        unselectedIcon = androidx.compose.material.icons.Icons.Outlined.Category
+        selectedIcon = Icons.Filled.Category,
+        unselectedIcon = Icons.Outlined.Category
     )
 
     object Saintekfess : BottomNavTab(
         route = "tab_saintekfess",
         title = "Saintekfess",
-        selectedIcon = androidx.compose.material.icons.Icons.Filled.Lock,
-        unselectedIcon = androidx.compose.material.icons.Icons.Outlined.Lock
+        selectedIcon = Icons.Filled.Lock,
+        unselectedIcon = Icons.Outlined.Lock
     )
 
     object Profile : BottomNavTab(
         route = "tab_profile",
         title = "Profil",
-        selectedIcon = androidx.compose.material.icons.Icons.Filled.Person,
-        unselectedIcon = androidx.compose.material.icons.Icons.Outlined.Person
+        selectedIcon = Icons.Filled.Person,
+        unselectedIcon = Icons.Outlined.Person
     )
 }

@@ -27,6 +27,18 @@ data class HomeUiState(
     val errorMessage: String? = null
 )
 
+private data class FilterParams(
+    val selectedSlug: String? = null,
+    val query: String = "",
+    val sort: String = "newest"
+)
+
+private data class LoadingStatus(
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val errorMessage: String? = null
+)
+
 class HomeViewModel(
     private val threadRepository: ThreadRepository,
     private val subforumRepository: SubforumRepository,
@@ -43,24 +55,36 @@ class HomeViewModel(
     val cachedThreads = threadRepository.getCachedThreadsFlow()
     val cachedSubforums = subforumRepository.cachedSubforumsFlow
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        cachedThreads,
-        cachedSubforums,
+    private val filterFlow = combine(
         _selectedSubforumSlug,
         _searchQuery,
-        _sortBy,
+        _sortBy
+    ) { slug, query, sort ->
+        FilterParams(slug, query, sort)
+    }
+
+    private val statusFlow = combine(
         _isLoading,
         _isRefreshing,
         _errorMessage
-    ) { threads, subforums, selectedSlug, query, sort, loading, refreshing, error ->
+    ) { loading, refreshing, error ->
+        LoadingStatus(loading, refreshing, error)
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        cachedThreads,
+        cachedSubforums,
+        filterFlow,
+        statusFlow
+    ) { threads: List<Thread>, subforums: List<Subforum>, filters: FilterParams, status: LoadingStatus ->
         val filtered = threads.filter { thread ->
-            val matchSubforum = selectedSlug == null || thread.subforum?.slug == selectedSlug
-            val matchQuery = query.isBlank() ||
-                    thread.title.contains(query, ignoreCase = true) ||
-                    thread.content.contains(query, ignoreCase = true)
+            val matchSubforum = filters.selectedSlug == null || thread.subforum?.slug == filters.selectedSlug
+            val matchQuery = filters.query.isBlank() ||
+                    thread.title.contains(filters.query, ignoreCase = true) ||
+                    thread.content.contains(filters.query, ignoreCase = true)
             matchSubforum && matchQuery
         }.let { list ->
-            if (sort == "popular") {
+            if (filters.sort == "popular") {
                 list.sortedByDescending { it.voteCount }
             } else {
                 list
@@ -70,12 +94,12 @@ class HomeViewModel(
         HomeUiState(
             threads = filtered,
             subforums = subforums,
-            selectedSubforumSlug = selectedSlug,
-            searchQuery = query,
-            sortBy = sort,
-            isLoading = loading,
-            isRefreshing = refreshing,
-            errorMessage = error
+            selectedSubforumSlug = filters.selectedSlug,
+            searchQuery = filters.query,
+            sortBy = filters.sort,
+            isLoading = status.isLoading,
+            isRefreshing = status.isRefreshing,
+            errorMessage = status.errorMessage
         )
     }.stateIn(
         scope = viewModelScope,
