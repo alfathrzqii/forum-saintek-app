@@ -83,9 +83,13 @@ interface ForumApiService {
     ): Response<ApiResponse<Unit>>
 
     // --- Comments ---
-    @POST("threads/{id}/comments")
+    @GET("comments/thread/{threadId}")
+    suspend fun getThreadComments(
+        @Path("threadId") threadId: String
+    ): Response<ApiResponse<List<CommentDto>>>
+
+    @POST("comments")
     suspend fun addComment(
-        @Path("id") threadId: String,
         @Body request: CreateCommentRequest
     ): Response<ApiResponse<CommentDto>>
 

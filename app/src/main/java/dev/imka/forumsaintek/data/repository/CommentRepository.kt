@@ -12,6 +12,22 @@ import java.util.UUID
 class CommentRepository(
     private val apiService: ForumApiService
 ) {
+    suspend fun getCommentsByThread(threadId: String): Result<List<Comment>> {
+        return try {
+            val response = apiService.getThreadComments(threadId)
+            if (response.isSuccessful && response.body()?.data != null) {
+                val dtos = response.body()!!.data!!
+                val comments = dtos.map { commentDtoToDomain(it) }
+                Result.success(comments)
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Gagal memuat komentar"
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun addComment(
         threadId: String,
         content: String,
@@ -19,15 +35,18 @@ class CommentRepository(
     ): Result<Comment> {
         return try {
             val response = apiService.addComment(
-                threadId = threadId,
-                request = CreateCommentRequest(content = content, parentId = parentId)
+                request = CreateCommentRequest(
+                    content = content,
+                    threadId = threadId,
+                    parentId = parentId
+                )
             )
 
             if (response.isSuccessful && response.body()?.data != null) {
                 val dto = response.body()!!.data!!
                 Result.success(commentDtoToDomain(dto))
             } else {
-                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to post comment"
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Gagal mengirim komentar"
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
@@ -41,7 +60,7 @@ class CommentRepository(
             if (response.isSuccessful) {
                 Result.success(Unit)
             } else {
-                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Failed to delete comment"
+                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Gagal menghapus komentar"
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
@@ -52,7 +71,7 @@ class CommentRepository(
     private fun commentDtoToDomain(dto: CommentDto): Comment {
         val author = dto.author?.let {
             User(
-                id = it.id ?: "",
+                id = it.id ?: dto.authorId ?: "",
                 username = it.username ?: "Anonymous",
                 fullName = it.fullName ?: it.username ?: "Anonymous",
                 email = it.email ?: "",
@@ -63,6 +82,7 @@ class CommentRepository(
         }
 
         val replies = (dto.replies ?: emptyList()).map { commentDtoToDomain(it) }
+        val votes = dto.count?.votes ?: dto.voteCount ?: 0
 
         return Comment(
             id = dto.id ?: UUID.randomUUID().toString(),
@@ -71,7 +91,7 @@ class CommentRepository(
             threadId = dto.threadId,
             parentId = dto.parentId,
             replies = replies,
-            voteCount = dto.voteCount ?: 0,
+            voteCount = votes,
             userVote = VoteType.fromString(dto.userVote),
             createdAt = dto.createdAt
         )

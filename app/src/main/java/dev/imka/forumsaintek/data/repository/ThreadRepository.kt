@@ -72,18 +72,25 @@ class ThreadRepository(
 
     suspend fun getThreadDetail(threadId: String): Result<Pair<Thread, List<Comment>>> {
         return try {
-            val response = apiService.getThreadById(threadId)
-            if (response.isSuccessful && response.body()?.data != null) {
-                val threadDto = response.body()!!.data!!
+            val threadResponse = apiService.getThreadById(threadId)
+            if (threadResponse.isSuccessful && threadResponse.body()?.data != null) {
+                val threadDto = threadResponse.body()!!.data!!
                 val domainThread = dtoToDomain(threadDto)
-                val domainComments = (threadDto.comments ?: emptyList()).map { commentDtoToDomain(it) }
 
                 // Update single thread in room
                 threadDao.insertThread(ThreadEntity.fromDomain(domainThread))
 
+                // Fetch comments from /comments/thread/{threadId}
+                val commentsResponse = apiService.getThreadComments(threadId)
+                val domainComments = if (commentsResponse.isSuccessful && commentsResponse.body()?.data != null) {
+                    commentsResponse.body()!!.data!!.map { commentDtoToDomain(it) }
+                } else {
+                    emptyList()
+                }
+
                 Result.success(Pair(domainThread, domainComments))
             } else {
-                val errorMsg = parseErrorMessage(response.errorBody()?.string()) ?: "Thread tidak ditemukan"
+                val errorMsg = parseErrorMessage(threadResponse.errorBody()?.string()) ?: "Thread tidak ditemukan"
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: Exception) {
@@ -179,7 +186,7 @@ class ThreadRepository(
     private fun commentDtoToDomain(dto: CommentDto): Comment {
         val author = dto.author?.let {
             User(
-                id = it.id ?: "",
+                id = it.id ?: dto.authorId ?: "",
                 username = it.username ?: "Anonymous",
                 fullName = it.fullName ?: it.username ?: "Anonymous",
                 email = it.email ?: "",
@@ -190,6 +197,7 @@ class ThreadRepository(
         }
 
         val replies = (dto.replies ?: emptyList()).map { commentDtoToDomain(it) }
+        val votes = dto.count?.votes ?: dto.voteCount ?: 0
 
         return Comment(
             id = dto.id ?: UUID.randomUUID().toString(),
@@ -198,7 +206,7 @@ class ThreadRepository(
             threadId = dto.threadId,
             parentId = dto.parentId,
             replies = replies,
-            voteCount = dto.voteCount ?: 0,
+            voteCount = votes,
             userVote = VoteType.fromString(dto.userVote),
             createdAt = dto.createdAt
         )
