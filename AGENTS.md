@@ -20,7 +20,7 @@ Dokumen ini berisi panduan teknis, aturan operasional, dan arsitektur aplikasi *
 - **Nama Aplikasi**: Forum SAINTEK
 - **Application ID / Namespace**: `dev.imka.forumsaintek`
 - **Tujuan**: Platform forum diskusi dan jejaring mahasiswa Fakultas Sains & Teknologi (SAINTEK) untuk berbagi info perkuliahan, beasiswa, organisasi, diskusi per subforum/jurusan, dan ruang curhat anonim (Saintekfess).
-- **Backend API**: `https://api.forumsaintek.my.id`
+- **Backend API**: `https://api.forumsaintek.my.id/api`
 - **Bahasa & Framework**: Kotlin + Jetpack Compose (Material 3 Expressive)
 - **Komponen Utama**:
   - Networking: `Retrofit 2` + `OkHttp 3/4` + `Gson`

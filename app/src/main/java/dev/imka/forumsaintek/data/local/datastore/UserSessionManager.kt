@@ -26,7 +26,7 @@ class UserSessionManager(private val context: Context) {
         val KEY_ROLE = stringPreferencesKey("role")
         val KEY_CUSTOM_BASE_URL = stringPreferencesKey("custom_base_url")
 
-        const val DEFAULT_BASE_URL = "https://api.forumsaintek.my.id"
+        const val DEFAULT_BASE_URL = "https://api.forumsaintek.my.id/api"
     }
 
     val accessTokenFlow: Flow<String?> = context.dataStore.data.map { preferences ->

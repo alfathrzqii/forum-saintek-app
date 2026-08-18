@@ -1,6 +1,6 @@
 # 🏛️ Forum SAINTEK — Android Application
 
-Aplikasi Android native modern untuk platform komunitas mahasiswa **Fakultas Sains & Teknologi (SAINTEK)**. Dibangun menggunakan **Kotlin & Jetpack Compose (Material 3 Expressive)**, mendukung offline caching dengan Room Database, sinkronisasi REST API real-time, manajemen sesi JWT otomatis dengan token auto-refresh, serta integrasi CI/CD GitHub Actions.
+Aplikasi Android native modern untuk platform komunitas mahasiswa **Fakultas Sains & Teknologi (SAINTEK)**. Dibangun menggunakan **Kotlin & Jetpack Compose (Material 3 Expressive)**, mendukung offline caching dengan Room Database, sinkronisasi REST API real-time (`https://api.forumsaintek.my.id/api`), manajemen sesi JWT otomatis dengan token auto-refresh, serta integrasi CI/CD GitHub Actions.
 
 ---
 

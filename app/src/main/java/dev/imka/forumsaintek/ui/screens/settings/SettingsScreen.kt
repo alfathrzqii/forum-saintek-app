@@ -89,7 +89,7 @@ fun SettingsScreen(
                         value = urlInput,
                         onValueChange = { urlInput = it },
                         label = { Text("Base URL") },
-                        placeholder = { Text("https://api.forumsaintek.my.id") },
+                        placeholder = { Text("https://api.forumsaintek.my.id/api") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
